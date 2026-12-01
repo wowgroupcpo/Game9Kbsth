@@ -24,9 +24,9 @@ describe('shared database pool', () => {
     expect(() => getDatabasePool()).toThrow(ServiceUnavailableException);
   });
 
-  it('reuses one small TLS-enabled pool across services in a warm instance', () => {
+  it('frames a body-only CA as PEM and reuses one TLS-enabled pool', () => {
     process.env.DATABASE_URL = 'postgresql://game9k:test@127.0.0.1:6543/game9k?sslmode=require';
-    process.env.DATABASE_SSL_CA = '-----BEGIN CERTIFICATE-----\nunit-test-ca\n-----END CERTIFICATE-----';
+    process.env.DATABASE_SSL_CA = 'dW5pdC10ZXN0LWNh';
     const first = getDatabasePool();
     const second = getDatabasePool();
 
@@ -35,7 +35,7 @@ describe('shared database pool', () => {
     expect((first as any).options.idleTimeoutMillis).toBe(5_000);
     expect((first as any).options.connectionTimeoutMillis).toBe(5_000);
     expect((first as any).options.ssl).toEqual({
-      ca: process.env.DATABASE_SSL_CA,
+      ca: '-----BEGIN CERTIFICATE-----\ndW5pdC10ZXN0LWNh\n-----END CERTIFICATE-----',
       rejectUnauthorized: true,
     });
     expect((first as any).options.connectionString).not.toContain('sslmode');
