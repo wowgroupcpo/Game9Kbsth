@@ -4,17 +4,21 @@ import { UserProvisioningService } from './user-provisioning.service.js';
 
 describe('UserProvisioningService', () => {
   it('requires database configuration', async () => {
-    const original = process.env.DATABASE_URL;
+    const originalUrl = process.env.DATABASE_URL;
+    const originalCa = process.env.DATABASE_SSL_CA;
     delete process.env.DATABASE_URL;
     const service = new UserProvisioningService();
     await expect(service.provisionOrSync('sub')).rejects.toThrow(ServiceUnavailableException);
-    if (original !== undefined) process.env.DATABASE_URL = original;
+    if (originalUrl !== undefined) process.env.DATABASE_URL = originalUrl;
+    if (originalCa !== undefined) process.env.DATABASE_SSL_CA = originalCa;
   });
 
   it('rejects non-active accounts without synchronizing their profile metadata', async () => {
     const service = new UserProvisioningService();
-    const original = process.env.DATABASE_URL;
+    const originalUrl = process.env.DATABASE_URL;
+    const originalCa = process.env.DATABASE_SSL_CA;
     process.env.DATABASE_URL = 'postgres://test:test@localhost/test';
+    process.env.DATABASE_SSL_CA = '-----BEGIN CERTIFICATE-----\nunit-test-ca\n-----END CERTIFICATE-----';
     const pool = (service as any).getPool();
     const query = jest.fn<(...args: any[]) => Promise<any>>().mockResolvedValue({
       rows: [{ user_id: 'id', identity_subject: 'sub', display_name: 'Name', status: 'suspended', email_hash: null }],
@@ -33,6 +37,7 @@ describe('UserProvisioningService', () => {
 
     pool.end = jest.fn<(...args: any[]) => Promise<void>>();
     await service.onModuleDestroy();
-    if (original !== undefined) process.env.DATABASE_URL = original; else delete process.env.DATABASE_URL;
+    if (originalUrl !== undefined) process.env.DATABASE_URL = originalUrl; else delete process.env.DATABASE_URL;
+    if (originalCa !== undefined) process.env.DATABASE_SSL_CA = originalCa; else delete process.env.DATABASE_SSL_CA;
   });
 });
