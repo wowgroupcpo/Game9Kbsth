@@ -9,15 +9,19 @@ export function getDatabasePool(
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new ServiceUnavailableException(missingUrlMessage);
 
-  const ca = process.env.DATABASE_SSL_CA;
-  if (!ca) {
+  const configuredCa = process.env.DATABASE_SSL_CA?.trim();
+  if (!configuredCa) {
     throw new ServiceUnavailableException(
       'Database TLS CA certificate is not configured.',
     );
   }
+  // Vercel env values may contain only the base64 certificate body. Node TLS
+  // expects PEM framing; preserve complete PEM bundles and frame body-only CA.
+  const ca = configuredCa.includes('-----BEGIN CERTIFICATE-----')
+    ? configuredCa
+    : `-----BEGIN CERTIFICATE-----\n${configuredCa}\n-----END CERTIFICATE-----`;
 
-  // The Supabase pooler uses a Supabase-issued certificate. Remove libpq SSL
-  // query options so node-postgres uses the explicitly supplied trusted CA.
+  // Remove libpq SSL query options so node-postgres uses the explicit trusted CA.
   const databaseUrl = new URL(connectionString);
   databaseUrl.searchParams.delete('sslmode');
   databaseUrl.searchParams.delete('sslrootcert');
