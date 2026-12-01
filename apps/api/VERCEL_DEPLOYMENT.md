@@ -1,44 +1,70 @@
-# Vercel API deployment
+# Vercel deployment
 
-The API is deployed as a single Vercel Node.js Function using the Express application
-exported from `src/index.ts`. Do not select the Edge Runtime: NestJS's Express
-adapter and the PostgreSQL `pg` driver require the Node.js runtime.
+## API project
 
-## Vercel project settings
+The API is deployed as a Vercel Node.js Function. With the project Root Directory
+set to `apps/api`, Vercel discovers `api/index.ts`, which re-exports the
+NestJS/Express handler from `src/index.ts`. Do not select the Edge Runtime:
+NestJS's Express adapter and the PostgreSQL `pg` driver require Node.js.
 
-Create a separate Vercel project connected to this repository:
+Recommended project settings:
 
-- Project name: `Game9K API`
+- Project name: `game9k-api`
 - Root Directory: `apps/api`
 - Node.js version: 24 (the repository requires Node.js >=22.12.0)
-- Install Command: `cd ../.. && npm ci` (install the monorepo workspaces from the repository root)
-- Framework Preset: Other / Express, if auto-detection does not select Express
+- Install Command: `cd ../.. && npm ci`
+- Framework Preset: NestJS
 - Function region: Singapore (`sin1`), colocated with the Supabase project
+- Include source files outside the Root Directory so the root workspace manifest
+  and `package-lock.json` are available during installation
 
-The project must be allowed to include files outside its Root Directory so the
-root workspace manifest and `package-lock.json` are available during installation.
-Leave the Build Command at the detected default; Vercel bundles `src/index.ts`
-as the Express function.
+Set these server-side environment variables:
 
-## Environment variables
+- `DATABASE_URL`: Supabase Shared Transaction Pooler connection string (port
+  6543), using a dedicated least-privilege runtime DB login and TLS. Keep
+  migration credentials separate.
+- `SUPABASE_URL`: project URL, for example
+  `https://<project-ref>.supabase.co`.
+- `SUPABASE_PUBLISHABLE_KEY`: public publishable key, used in the `apikey`
+  header when the API asks Supabase Auth to verify an access token.
+- `WEB_ORIGIN`: exact origin of the Web deployment. Use the staging Web origin
+  for Preview and the final custom domain for Production.
 
-Set these as server-side Vercel environment variables for the API project:
+The API validates bearer access tokens by calling Supabase Auth's
+`GET /auth/v1/user` endpoint with the publishable key in `apikey` and the
+user's token in `Authorization`. This works with both legacy HS256 and
+asymmetric signing keys without exposing or storing the JWT signing secret.
+The API fails closed if Auth cannot validate the token or is unavailable.
+User-editable metadata is used only for a display name, never for roles or
+authorization decisions.
 
-- `DATABASE_URL`: Supabase Shared Transaction Pooler connection string (port 6543),
-  using the dedicated runtime database login and TLS.
-- `OIDC_ISSUER`
-- `OIDC_AUDIENCE`
-- `OIDC_JWKS_URL`
-- `WEB_ORIGIN`: exact production origin of the separate Web project.
+## Web project
 
-Do not prefix secrets with `NEXT_PUBLIC_` and do not expose the database URL to
-browser or game clients. Keep migration credentials out of the runtime project.
+Recommended project settings:
+
+- Project name: `game9k-web`
+- Root Directory: `apps/web`
+- Framework Preset: Next.js
+- Node.js version: 24
+- Install Command: `cd ../.. && npm ci`
+- Include source files outside the Root Directory
+
+The browser may use only these public variables:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+A publishable key is designed to be public. Never put a Supabase secret key,
+legacy `service_role` key, database connection string, or migration credential
+in a `NEXT_PUBLIC_*` variable.
+
+## Database connection model
 
 The API shares one lazy PostgreSQL pool per warm Node.js function instance. The
-initial pool size is one connection; total possible connections still scale with
-the number of concurrent warm instances. Use the transaction pooler, avoid
-session-level state and named prepared statements, and keep database migrations
-in a separate deployment workflow.
+initial pool size is one connection; total possible connections still scale
+with the number of concurrent warm instances. Use the transaction pooler, avoid
+session-level state and named prepared statements, and keep migrations in a
+separate deployment workflow.
 
-This repository change does not create Vercel projects, configure their dashboard
-settings, set environment variables, or apply Supabase schema changes.
+This configuration does not apply database migrations or create the runtime
+database role. Those operations require a separately reviewed migration plan.
