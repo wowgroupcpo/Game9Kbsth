@@ -1,0 +1,81 @@
+name: Fix NestJS ESM runtime
+on:
+  push:
+    branches:
+      - feat/supabase-auth-on-vercel
+permissions:
+  contents: write
+jobs:
+  fix-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Convert API workspace to Node ESM
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          root = Path("apps/api")
+          p = root / "package.json"
+          package = json.loads(p.read_text())
+          package["type"] = "module"
+          package["scripts"]["test"] = "NODE_OPTIONS=--experimental-vm-modules jest --config jest.config.cjs --runInBand"
+          p.write_text(json.dumps(package, indent=2) + "\n")
+          p = root / "tsconfig.json"
+          config = json.loads(p.read_text())
+          config["compilerOptions"]["module"] = "ESNext"
+          config["compilerOptions"]["moduleResolution"] = "Bundler"
+          p.write_text(json.dumps(config, indent=2) + "\n")
+          pattern = re.compile(r"(from\s+['\"])(\.{1,2}/[^'\"]+)(['\"])")
+          for p in list((root / "src").rglob("*.ts")) + list((root / "api").rglob("*.ts")):
+              source = p.read_text()
+              def add_js_extension(match):
+                  specifier = match.group(2)
+                  if specifier.endswith((".js", ".mjs", ".cjs", ".json")):
+                      return match.group(0)
+                  return match.group(1) + specifier + ".js" + match.group(3)
+              p.write_text(pattern.sub(add_js_extension, source))
+          old_config = root / "jest.config.js"
+          if old_config.exists():
+              old_config.rename(root / "jest.config.cjs")
+          p = root / "jest.config.cjs"
+          jest_config = p.read_text()
+          if "moduleNameMapper" not in jest_config:
+              jest_config = jest_config.replace(
+                  "  moduleFileExtensions: ['js', 'json', 'ts'],",
+                  "  moduleFileExtensions: ['js', 'json', 'ts'],\n  moduleNameMapper: { '^(\\\\.{1,2}/.*)\\\\.js$': '$1' },"
+              )
+          p.write_text(jest_config)
+          p = root / "src/main.ts"
+          p.write_text(p.read_text().replace(
+              "Number(process.env.API_PORT ?? 4000)",
+              "Number(process.env.PORT ?? process.env.API_PORT ?? 4000)"
+          ))
+          PY
+      - name: Install validation dependencies
+        run: npm install --workspace @game9k/api class-validator class-transformer --ignore-scripts
+      - name: Validate API
+        run: |
+          npm ci
+          npm run typecheck --workspace @game9k/api
+          npm test --workspace @game9k/api
+          npm run build --workspace @game9k/api
+          set +e
+          WEB_ORIGIN=http://localhost:3000 NODE_ENV=development PORT=4010 timeout 3 node apps/api/dist/main.js >/tmp/game9k-api-start.log 2>&1
+          set -e
+          grep -q "Nest application successfully started" /tmp/game9k-api-start.log
+      - name: Commit runtime fix
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/api package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "fix(api): run NestJS v12 as native Node ESM"
+            git push
+          fi
