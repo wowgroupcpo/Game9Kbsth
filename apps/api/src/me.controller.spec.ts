@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { UnauthorizedException } from '@nestjs/common';
-import { MeController } from './me.controller';
+import { MeController } from './me.controller.js';
 describe('MeController', () => {
  const users={provisionOrSync:jest.fn<(...args: any[]) => Promise<any>>()}; const controller=new MeController(users as any);
  beforeEach(()=>users.provisionOrSync.mockReset());

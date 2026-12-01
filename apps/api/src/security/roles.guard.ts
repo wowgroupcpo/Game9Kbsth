@@ -1,9 +1,9 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { RolesAuthorizationService } from './roles-authorization.service';
-import { ROLE_REQUIREMENT_KEY, type RoleRequirement } from './roles.decorator';
-import type { AuthenticatedRequest } from './oidc-auth.guard';
+import { RolesAuthorizationService } from './roles-authorization.service.js';
+import { ROLE_REQUIREMENT_KEY, type RoleRequirement } from './roles.decorator.js';
+import type { AuthenticatedRequest } from './oidc-auth.guard.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {

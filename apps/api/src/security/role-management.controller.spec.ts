@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
-import { RoleManagementController } from './role-management.controller';
+import { RoleManagementController } from './role-management.controller.js';
 
 describe('RoleManagementController', () => {
   const roles = {

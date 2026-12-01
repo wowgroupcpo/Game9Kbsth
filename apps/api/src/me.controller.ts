@@ -1,7 +1,7 @@
 import { Controller, Get, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import { OidcAuthGuard, type AuthenticatedRequest } from './security/oidc-auth.guard';
-import { UserProvisioningService } from './users/user-provisioning.service';
+import { OidcAuthGuard, type AuthenticatedRequest } from './security/oidc-auth.guard.js';
+import { UserProvisioningService } from './users/user-provisioning.service.js';
 
 @Controller('me')
 @UseGuards(OidcAuthGuard)

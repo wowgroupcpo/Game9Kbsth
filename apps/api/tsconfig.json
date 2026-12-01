@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "module": "commonjs",
+    "module": "ESNext",
     "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
@@ -20,7 +20,8 @@
       "node",
       "jest"
     ],
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "moduleResolution": "Bundler"
   },
   "include": [
     "src/**/*.ts"

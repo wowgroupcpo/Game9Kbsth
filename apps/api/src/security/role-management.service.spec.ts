@@ -1,6 +1,6 @@
 import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { jest } from '@jest/globals';
-import { RoleManagementService } from './role-management.service';
+import { RoleManagementService } from './role-management.service.js';
 
 describe('RoleManagementService security boundaries', () => {
   const service = new RoleManagementService();

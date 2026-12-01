@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
-import { closeDatabasePool, getDatabasePool } from '../database.pool';
+import { closeDatabasePool, getDatabasePool } from '../database.pool.js';
 
 @Injectable()
 export class RolesAuthorizationService implements OnModuleDestroy {

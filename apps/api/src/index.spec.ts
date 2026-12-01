@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { createServerlessHandler } from './index';
+import { createServerlessHandler } from './index.js';
 
 describe('Vercel serverless handler', () => {
   it('initializes Nest once and shares the bootstrap across concurrent requests', async () => {

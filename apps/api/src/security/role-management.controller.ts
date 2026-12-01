@@ -10,10 +10,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { OidcAuthGuard, type AuthenticatedRequest } from './oidc-auth.guard';
-import { RequireRoles } from './roles.decorator';
-import { RolesGuard } from './roles.guard';
-import { RoleManagementService } from './role-management.service';
+import { OidcAuthGuard, type AuthenticatedRequest } from './oidc-auth.guard.js';
+import { RequireRoles } from './roles.decorator.js';
+import { RolesGuard } from './roles.guard.js';
+import { RoleManagementService } from './role-management.service.js';
 
 interface GrantRoleBody {
   target_subject: string;

@@ -3,9 +3,9 @@ import type { Request, Response } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { ExpressAdapter } from '@nestjs/platform-express';
-import { AppModule } from './app.module';
-import { configureApp } from './app-config';
-import { resolveWebOrigin } from './cors-config';
+import { AppModule } from './app.module.js';
+import { configureApp } from './app-config.js';
+import { resolveWebOrigin } from './cors-config.js';
 
 async function bootstrapApp(): Promise<INestApplication> {
   const app = await NestFactory.create(

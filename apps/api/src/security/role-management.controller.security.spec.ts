@@ -1,8 +1,8 @@
 import 'reflect-metadata';
-import { OidcAuthGuard } from './oidc-auth.guard';
-import { ROLE_REQUIREMENT_KEY } from './roles.decorator';
-import { RoleManagementController } from './role-management.controller';
-import { RolesGuard } from './roles.guard';
+import { OidcAuthGuard } from './oidc-auth.guard.js';
+import { ROLE_REQUIREMENT_KEY } from './roles.decorator.js';
+import { RoleManagementController } from './role-management.controller.js';
+import { RolesGuard } from './roles.guard.js';
 
 describe('RoleManagementController security metadata', () => {
   it('applies OIDC authentication and the database-backed roles guard at controller level', () => {

@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { type PoolClient } from 'pg';
-import { closeDatabasePool, getDatabasePool } from '../database.pool';
+import { closeDatabasePool, getDatabasePool } from '../database.pool.js';
 
 export interface RoleGrantInput {
   actorSubject: string;

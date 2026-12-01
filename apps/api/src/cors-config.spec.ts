@@ -1,4 +1,4 @@
-import { resolveWebOrigin } from './cors-config';
+import { resolveWebOrigin } from './cors-config.js';
 
 describe('resolveWebOrigin', () => {
   it('defaults to localhost outside production', () => {

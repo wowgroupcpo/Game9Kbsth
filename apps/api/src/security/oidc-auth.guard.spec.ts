@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { OidcAuthGuard } from './oidc-auth.guard';
+import { OidcAuthGuard } from './oidc-auth.guard.js';
 
 describe('Supabase Auth bearer verification', () => {
   const original = {

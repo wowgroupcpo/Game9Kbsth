@@ -1,5 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { closeDatabasePool, getDatabasePool } from './database.pool';
+import { closeDatabasePool, getDatabasePool } from './database.pool.js';
 
 describe('shared database pool', () => {
   const originalUrl = process.env.DATABASE_URL;

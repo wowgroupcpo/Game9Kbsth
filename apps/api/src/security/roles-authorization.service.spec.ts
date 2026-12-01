@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { RolesAuthorizationService } from './roles-authorization.service';
+import { RolesAuthorizationService } from './roles-authorization.service.js';
 
 describe('RolesAuthorizationService', () => {
   const service = new RolesAuthorizationService();

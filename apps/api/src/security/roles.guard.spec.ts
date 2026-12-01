@@ -1,9 +1,9 @@
 import { jest } from '@jest/globals';
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { RolesAuthorizationService } from './roles-authorization.service';
-import { RolesGuard } from './roles.guard';
-import type { RoleRequirement } from './roles.decorator';
+import { RolesAuthorizationService } from './roles-authorization.service.js';
+import { RolesGuard } from './roles.guard.js';
+import type { RoleRequirement } from './roles.decorator.js';
 
 describe('RolesGuard', () => {
   const reflector = { getAllAndOverride: jest.fn<(...args: any[]) => any>() } as unknown as Reflector;
