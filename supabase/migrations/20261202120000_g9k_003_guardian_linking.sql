@@ -21,9 +21,12 @@ CREATE TABLE IF NOT EXISTS public.guardian_relationships (
   CONSTRAINT guardian_relationship_not_self CHECK (
     guardian_user_id IS NULL OR guardian_user_id <> learner_user_id
   ),
-  CONSTRAINT guardian_relationship_pending_code CHECK (
-    (status = 'pending' AND guardian_user_id IS NULL AND invitation_code_hash IS NOT NULL)
-    OR (status IN ('verified', 'revoked') AND invitation_code_hash IS NULL)
+  CONSTRAINT guardian_relationship_state_consistency CHECK (
+    (status = 'pending' AND guardian_user_id IS NULL AND invitation_code_hash IS NOT NULL
+      AND accepted_at IS NULL AND verified_at IS NULL AND revoked_at IS NULL)
+    OR (status = 'verified' AND guardian_user_id IS NOT NULL AND invitation_code_hash IS NULL
+      AND accepted_at IS NOT NULL AND verified_at IS NOT NULL AND revoked_at IS NULL)
+    OR (status = 'revoked' AND invitation_code_hash IS NULL AND revoked_at IS NOT NULL)
   )
 );
 
