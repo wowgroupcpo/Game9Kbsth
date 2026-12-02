@@ -54,6 +54,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ gam
         <p className="game-card-kicker">{game.studio_name} · Phiên bản {game.version_no}</p>
         <h1>{game.title}</h1>
         {game.summary && <p className="intro">{game.summary}</p>}
+        <Link className="login-cta" href={`/games/${game.game_id}/play`}>Kiểm tra khả năng chơi ↗</Link>
       </section>
       {game.description && <section className="game-detail-section"><h2>Giới thiệu</h2><p>{game.description}</p></section>}
       <section className="game-detail-section">
