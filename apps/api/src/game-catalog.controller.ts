@@ -20,7 +20,7 @@ export class GameCatalogController {
     if (query !== undefined && (query.trim().length > 120 || query.includes('\0'))) {
       throw new BadRequestException('Search query must be 120 characters or fewer.');
     }
-    if (subject !== undefined && (!/^[A-Za-z0-9 _-]{1,48}$/.test(subject.trim()))) {
+    if (subject !== undefined && (!/^[\\p{L}\\p{N} _-]{1,48}$/u.test(subject.trim()))) {
       throw new BadRequestException('Subject filter is invalid.');
     }
     const page = this.parsePositiveInteger(pageValue, 1, 1_000_000, 'page');
@@ -81,7 +81,7 @@ export class GameCatalogController {
     try {
       const result = await this.pool().query(
         `SELECT g.game_id, g.title, g.summary, g.description, g.audience,
-                g.learning_goals, g.subject_tags, g.safety_metadata,
+                g.learning_goals, g.subject_tags,
                 st.display_name AS studio_name,
                 published_version.version_no,
                 published_version.published_at
