@@ -12,17 +12,19 @@ export class GameCatalogController {
 
   @Get()
   async list(
-    @Query('q') query?: string,
-    @Query('subject') subject?: string,
-    @Query('page') pageValue?: string,
-    @Query('page_size') pageSizeValue?: string,
+    @Query('q') query?: string | string[],
+    @Query('subject') subject?: string | string[],
+    @Query('page') pageValue?: string | string[],
+    @Query('page_size') pageSizeValue?: string | string[],
   ) {
-    if (query !== undefined && (query.trim().length > 120 || query.includes('\0'))) {
+    if (query !== undefined && (typeof query !== 'string' || query.trim().length > 120 || query.includes('\0'))) {
       throw new BadRequestException('Search query must be 120 characters or fewer.');
     }
-    if (subject !== undefined && (!/^[\p{L}\p{N} _-]{1,48}$/u.test(subject.trim()))) {
+    if (subject !== undefined && (typeof subject !== 'string' || !/^[\p{L}\p{N} _-]{1,48}$/u.test(subject.trim()))) {
       throw new BadRequestException('Subject filter is invalid.');
     }
+    if (pageValue !== undefined && typeof pageValue !== 'string') throw new BadRequestException('page must be a single value.');
+    if (pageSizeValue !== undefined && typeof pageSizeValue !== 'string') throw new BadRequestException('page_size must be a single value.');
     const page = this.parsePositiveInteger(pageValue, 1, 1_000_000, 'page');
     const pageSize = this.parsePositiveInteger(pageSizeValue, 20, MAX_PAGE_SIZE, 'page_size');
     const offset = (page - 1) * pageSize;
