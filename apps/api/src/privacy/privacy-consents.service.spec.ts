@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { PrivacyConsentsService } from './privacy-consents.service.js';
 
 describe('PrivacyConsentsService', () => {
@@ -38,5 +38,31 @@ describe('PrivacyConsentsService', () => {
       policy_version: '2026-12',
       accepted: 'true' as unknown as boolean,
     })).rejects.toThrow(ForbiddenException);
+  });
+
+  it('rejects a syntactically valid policy version that is not active', async () => {
+    process.env.DATABASE_URL = 'postgres://test:test@localhost/test';
+    process.env.DATABASE_SSL_CA = 'MIIB-test-certificate-body';
+    const service = new PrivacyConsentsService();
+    const pool = (service as any).pool();
+    const client = {
+      query: jest.fn<(...args: any[]) => Promise<any>>()
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [{ user_id: '00000000-0000-4000-8000-000000000001' }] })
+        .mockResolvedValueOnce({ rows: [] }) // No active policy version.
+        .mockResolvedValue({ rows: [] }),
+      release: jest.fn(),
+    };
+    pool.connect = jest.fn<() => Promise<any>>().mockResolvedValue(client);
+    pool.end = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+    await expect(service.recordConsent('active-subject', {
+      consent_key: 'privacy_notice',
+      policy_version: 'v999',
+      accepted: true,
+    })).rejects.toThrow(ConflictException);
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(client.release).toHaveBeenCalled();
+    await service.onModuleDestroy();
   });
 });
