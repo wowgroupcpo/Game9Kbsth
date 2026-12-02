@@ -22,6 +22,7 @@ export function parseAllowedGameOrigins(value: string | undefined): ReadonlySet<
 
     if (
       parsed.protocol !== 'https:' ||
+      parsed.hostname.includes('*') ||
       parsed.origin !== entry ||
       parsed.username ||
       parsed.password ||
