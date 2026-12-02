@@ -33,9 +33,6 @@ async function loadGame(gameId: string): Promise<Game | null> {
     if (!response.ok) throw new Error('Catalog API unavailable');
     const payload = await response.json() as { game: Game };
     return payload.game;
-  } catch {
-    return null;
-  }
 }
 
 function list(value: unknown): string[] {
