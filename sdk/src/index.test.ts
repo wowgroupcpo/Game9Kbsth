@@ -222,6 +222,23 @@ describe("Game9KSDK event delivery", () => {
     expect(vi.mocked(fetch).mock.calls[2][1]?.headers).toMatchObject({ Authorization: `Bearer ${eventToken}` });
   });
 
+  it("accepts a fresh bootstrap after the event credential expires", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 202 }))
+      .mockResolvedValueOnce(exchangeResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+    await sdk.gameStarted();
+    const now = Date.now();
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(now + 180_000);
+    await expect(sdk.gameStarted()).rejects.toThrow(/credential expired/i);
+    nowSpy.mockRestore();
+    launch(makeBootstrap({ launch_ticket: "fresh-launch-ticket-value" }));
+    await sdk.gameStarted();
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(fetch).mock.calls[2][0]).toContain("/exchange");
+  });
+
   it("never replays a launch ticket after an ambiguous exchange network failure", async () => {
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
     await expect(sdk.gameStarted()).rejects.toThrow(/request a fresh game launch/i);
