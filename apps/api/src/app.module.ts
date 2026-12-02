@@ -5,6 +5,7 @@ import { GuardianLinksService } from './guardians/guardian-links.service.js';
 import { PrivacyConsentsController } from './privacy/privacy-consents.controller.js';
 import { PrivacyConsentsService } from './privacy/privacy-consents.service.js';
 import { HealthController } from './health.controller.js';
+import { GameCatalogController } from './game-catalog.controller.js';
 import { MeController } from './me.controller.js';
 import { OidcAuthGuard } from './security/oidc-auth.guard.js';
 import { RoleManagementController } from './security/role-management.controller.js';
@@ -16,6 +17,7 @@ import { UserProvisioningService } from './users/user-provisioning.service.js';
 @Module({
   controllers: [
     HealthController,
+    GameCatalogController,
     MeController,
     RoleManagementController,
     AdminCurationController,
