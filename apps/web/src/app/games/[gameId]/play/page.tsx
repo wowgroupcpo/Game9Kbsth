@@ -21,14 +21,14 @@ export default async function GamePlayPage({ params }: { params: Promise<{ gameI
     <main className="shell">
       <header><Link className="brand" href="/">GAME9K</Link><Link className="login-cta" href={`/games/${game.game_id}`}>← Quay lại game</Link></header>
       <section className="game-detail-hero">
-        <p className="eyebrow">GAME9K · PLAY READINESS</p>
+        
         <p className="game-card-kicker">{game.studio_name} · Phiên bản {game.version_no}</p>
         <h1>{game.title}</h1>
         {game.summary && <p className="intro">{game.summary}</p>}
       </section>
       <section className="catalog-empty play-status">
-        <p className="eyebrow">ĐÃ XUẤT BẢN · CHỜ KẾT NỐI GAME RUNTIME</p>
-        <h2>Game đã được duyệt, nhưng chưa có trình chạy được cấu hình.</h2>
+        <p className="game-card-kicker">Trạng thái khởi chạy</p>
+        <h2>Đã xuất bản. Đang hoàn thiện môi trường chơi.</h2>
         <p>GAME9K chưa nhận được địa chỉ khởi chạy an toàn cho phiên bản này. Để bảo vệ người chơi, hệ thống không tự mở build reference hoặc nhúng nội dung từ nguồn chưa xác minh.</p>
         <p>Trạng thái xuất bản không đồng nghĩa với trạng thái có thể chơi. Khi Game Runtime được kết nối và kiểm tra nguồn chạy, nút chơi sẽ được bật tại đây.</p>
         <Link className="game-card-link" href={`/games/${game.game_id}`}>Xem thông tin game ↗</Link>
