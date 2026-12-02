@@ -30,7 +30,7 @@ function values(value: unknown): string[] {
 export default async function GamesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; subject?: string; page?: string }>;
+  searchParams: Promise<{ q?: string | string[]; subject?: string | string[]; page?: string | string[] }>;
 }) {
   const params = await searchParams;
   const q = typeof params.q === 'string' ? params.q.slice(0, 120) : '';
