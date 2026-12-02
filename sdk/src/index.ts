@@ -118,6 +118,13 @@ export class Game9KSDK {
   private async retryPendingQueued(): Promise<Game9KEventReceipt> {
     const packet = this.pendingEvent;
     if (!packet) throw new Error("There is no pending GAME9K event to retry.");
+    if (this.eventCredential && this.eventCredential.expiresAt <= Date.now()) {
+      this.eventCredential = undefined;
+      this.bootstrap = undefined;
+      this.pendingEvent = undefined;
+      this.rollbackSequence(packet);
+      throw new Error("GAME9K session-event credential expired; request a fresh game launch.");
+    }
     try {
       const credential = this.eventCredential;
       if (!credential || credential.expiresAt <= Date.now()) {
@@ -165,6 +172,11 @@ export class Game9KSDK {
     return this.enqueue(() => this.sendQueued(eventType, payloadSnapshot));
   }
   private async sendQueued(eventType: Game9KEventType, payloadSnapshot: object): Promise<Game9KEventReceipt> {
+    if (this.eventCredential && this.eventCredential.expiresAt <= Date.now()) {
+      this.eventCredential = undefined;
+      this.bootstrap = undefined;
+      throw new Error("GAME9K session-event credential expired; request a fresh game launch.");
+    }
     if (!this.bootstrap || !this.isReady()) throw new Error("GAME9K SDK is not initialized or the launch ticket has expired.");
     if (this.pendingEvent) throw new Error("A prior GAME9K event is pending. Call retryPending() before sending another event.");
     const eventToken = await this.exchangeLaunchTicket();
@@ -190,6 +202,7 @@ export class Game9KSDK {
     if (this.eventCredential) {
       if (this.eventCredential.expiresAt > Date.now()) return this.eventCredential.token;
       this.eventCredential = undefined;
+      this.bootstrap = undefined;
       throw new Error("GAME9K session-event credential expired; request a fresh game launch.");
     }
     const state = this.bootstrap;
@@ -249,6 +262,8 @@ export class Game9KSDK {
     }
     const state = this.bootstrap;
     if (!state || !this.eventCredential || this.eventCredential.expiresAt <= Date.now()) {
+      this.eventCredential = undefined;
+      this.bootstrap = undefined;
       throw new Error("GAME9K session-event credential is unavailable or expired; event was not sent.");
     }
     let response: Response;
