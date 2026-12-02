@@ -6,12 +6,11 @@
 ## 1. Current implementation gap
 
 The repository currently has:
-- `play_sessions.launch_ticket_jti` with a uniqueness constraint, but no implemented ticket issuance/consumption service.
-- `game_events` with unique `event_id` and unique `(session_id, sequence_no)`, but no event-ingestion controller/service.
-- An SDK that sends the bootstrap `launch_ticket` as a Bearer credential on every event request to `/game-sessions/{session_id}/events`.
-- No game-session controller/service registered in the API application module.
+- The API has no game-session controller/service registered in the application module.
+- The current tracked Supabase migrations and inspected Supabase project schema do not contain `play_sessions` or `game_events`; the schema must be designed and reconciled before runtime endpoints can be implemented safely.
+- The SDK previously reused the bootstrap `launch_ticket` as the Bearer credential for every event request. PR #21 changes the SDK to exchange that ticket once and use a separate in-memory event credential for event requests.
 
-This creates a protocol mismatch that must be resolved before backend implementation: the security review requires a **single-use launch ticket**, while the current SDK reuses that same ticket for multiple event requests. A single-use ticket must not also be the ongoing event credential.
+The SDK/backend protocol is now separated: the SDK sends the **single-use launch ticket** only to `POST /game-sessions/{session_id}/exchange`, then sends the returned **event credential** to `POST /game-sessions/{session_id}/events`. The backend endpoints and persistence schema remain unimplemented; do not treat the SDK change as enabling runtime.
 
 ## 2. Required trust boundaries
 
@@ -49,6 +48,20 @@ This creates a protocol mismatch that must be resolved before backend implementa
 - Do not silently fall back to the original launch ticket if exchange fails.
 
 **Configuration decision required:** product/security owners must approve the launch-ticket TTL, event-credential TTL, signing or opaque-token strategy, and key rotation/revocation operations before implementation. This document intentionally does not invent numeric TTLs or production origin lists.
+
+### 3.4 SDK wire contract
+
+The SDK expects the exchange endpoint to return JSON with this exact shape:
+
+```json
+{
+  "session_id": "<same session UUID>",
+  "event_token": "<high-entropy session-scoped opaque credential>",
+  "expires_at": "<RFC 3339 timestamp>"
+}
+```
+
+The SDK validates the returned session ID, token length/format, and future expiry. It stores the event token in memory only and sends it only to the configured API origin. It clears the launch ticket before attempting exchange; if the exchange outcome is ambiguous (for example, a network failure after the server may have consumed the ticket), the SDK refuses to replay it and requires a fresh player-shell launch. Event retries reuse the same event ID/sequence and the separate event credential.
 
 ## 4. Event-ingestion requirements
 
@@ -101,4 +114,4 @@ Terminal states (`completed`, `abandoned`, `invalidated`) cannot return to `laun
 6. Whether the player shell authenticates with OIDC directly or through a server-side session/BFF.
 7. Retention, privacy, and operational access policy for gameplay events and security logs.
 
-Until the remaining decisions are approved, implement only isolated validation/test scaffolding; do not ship ticket issuance, event ingestion, or reward-granting behavior as production functionality. The API now contains an isolated exact-origin parser (`GAME9K_ALLOWED_GAME_ORIGINS`) that fails closed when unset and rejects wildcard, non-HTTPS, path-bearing, credential-bearing, query-bearing, or fragment-bearing entries. This helper is not wired to runtime endpoints and does not make game launch available.
+Until the remaining decisions are approved and the runtime schema is reconciled, do not ship ticket issuance, event ingestion, or reward-granting behavior as production functionality. The API contains an isolated exact-origin parser (`GAME9K_ALLOWED_GAME_ORIGINS`) that fails closed when unset and rejects wildcard, non-HTTPS, path-bearing, credential-bearing, query-bearing, or fragment-bearing entries. The SDK implements the one-time exchange client contract, but the API endpoints, session/event tables, and game launch remain unavailable.
