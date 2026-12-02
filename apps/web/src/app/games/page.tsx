@@ -35,7 +35,8 @@ export default async function GamesPage({
   const params = await searchParams;
   const q = typeof params.q === 'string' ? params.q.slice(0, 120) : '';
   const subject = typeof params.subject === 'string' ? params.subject.slice(0, 48) : '';
-  const page = /^\d+$/.test(params.page ?? '') ? Math.max(1, Number(params.page)) : 1;
+  const pageParam = typeof params.page === 'string' ? params.page : '';
+  const page = /^\d+$/.test(pageParam) ? Math.max(1, Number(pageParam)) : 1;
   const apiBase = process.env.NEXT_PUBLIC_GAME9K_API_URL?.replace(/\/$/, '');
   let data: CatalogResponse | null = null;
   let unavailable = false;
