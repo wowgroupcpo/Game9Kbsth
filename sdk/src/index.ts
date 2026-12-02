@@ -203,7 +203,7 @@ export class Game9KSDK {
     this.bootstrap = { ...state, launch_ticket: "" };
     let response: Response;
     try {
-      const base = state.api_base_url.replace(/\\/$/, "");
+      const base = state.api_base_url.replace(/\/$/, "");
       response = await fetch(`${base}/game-sessions/${state.session_id}/exchange`, {
         method: "POST",
         headers: { Authorization: `Bearer ${launchTicket}`, "Content-Type": "application/json", "X-SDK-Version": GAME9K_SDK_VERSION },
