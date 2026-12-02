@@ -11,7 +11,8 @@ GAME9K should feel like a considered learning product, not a generic dark SaaS d
 ## Applied decisions
 
 - **Material and palette:** cool paper, blue-black ink, quiet rules, one cadmium-orange action colour. All values are declared in CSS custom properties in `apps/web/src/app/globals.css`.
-- **Typography:** a restrained serif display voice paired with a system sans body face. Headings remain roman; labels use sentence case.
+- **Typography:** Alegreya variable serif for editorial display roles and Be Vietnam Pro for Vietnamese-first body and interface text. Both are loaded with Next.js font optimization using Latin, Latin Extended and Vietnamese subsets; only the required Be Vietnam Pro weights are requested. Font loading uses `display: swap`, and synthetic faces are disabled.
+- **Typography QA specimen:** `Tiếng Việt · Trường học · Đắk Lắk · Nguyễn Huệ · ắ ằ ẳ ẵ ặ ế ệ ỗ ợ ữ`. Review uppercase/lowercase, stacked tone marks, numerals, headings and dense UI labels at narrow and wide widths before merge.
 - **Layout:** centred capped container, consistent gutters, generous but purposeful section rhythm, and a distinct index treatment for the published catalogue.
 - **Home:** the three actual product pillars (Know, Kinship, Create) carry the story. No invented usage metrics, testimonials, partner logos, or proof claims.
 - **Catalogue:** published games remain the content. Search, subject facets, sorting, pagination, and API data flow are preserved; the presentation uses an editorial index rather than decorative empty artwork.
@@ -31,8 +32,8 @@ GAME9K should feel like a considered learning product, not a generic dark SaaS d
 
 ## Current scope
 
-The first visual pass updates the shared web tokens and styles, home page, published-game catalogue, game detail page and play-readiness page. Existing authentication styles inherit the new tokens. The admin workflow and API/runtime behaviour are not reimplemented by this design pass.
+The typography pass updates the shared font tokens and root font loading only. It preserves routes, content, component structure, API calls, authentication and runtime safety behaviour.
 
 ## Source and attribution
 
-The referenced repository is a public fork of [Nutlope/Hallmark](https://github.com/Nutlope/hallmark), whose project is MIT licensed. This document records GAME9K's applied design decisions; it is not a copy of the upstream skill or its scripts. Consult the source repository for the full skill, references and validation tooling.
+The referenced repository is a public fork of [Nutlope/Hallmark](https://github.com/Nutlope/hallmark), whose project is MIT licensed. This document records GAME9K's applied design decisions; it is not a copy of the upstream skill or its scripts. Font families are distributed under their respective SIL Open Font Licenses; consult their upstream Google Fonts pages for current license files and specimen details.
