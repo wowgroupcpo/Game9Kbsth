@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   OnModuleDestroy,
@@ -35,6 +36,19 @@ export class PrivacyConsentsService implements OnModuleDestroy {
     return result.rows[0].user_id as string;
   }
 
+  private async requireActivePolicy(client: PoolClient, key: string, version: string): Promise<void> {
+    const result = await client.query(
+      `SELECT 1 FROM consent_policy_versions
+        WHERE consent_key = $1 AND policy_version = $2
+          AND status = 'active' AND effective_at <= now()
+        FOR SHARE`,
+      [key, version],
+    );
+    if (!result.rows[0]) {
+      throw new ConflictException('The requested consent policy version is not active.');
+    }
+  }
+
   async getConsents(subject: string) {
     try {
       const user = await this.pool().query(
@@ -42,7 +56,7 @@ export class PrivacyConsentsService implements OnModuleDestroy {
         [subject],
       );
       if (!user.rows[0]) throw new ForbiddenException('An active GAME9K account is required.');
-      const [consents, profile] = await Promise.all([
+      const [consents, profile, policies] = await Promise.all([
         this.pool().query(
           `SELECT DISTINCT ON (consent_key)
                   consent_key, policy_version, accepted, captured_at
@@ -55,9 +69,16 @@ export class PrivacyConsentsService implements OnModuleDestroy {
           'SELECT leaderboard_opt_in FROM user_profiles WHERE user_id = $1::uuid',
           [user.rows[0].user_id],
         ),
+        this.pool().query(
+          `SELECT consent_key, policy_version, content_sha256, effective_at
+             FROM consent_policy_versions
+            WHERE status = 'active' AND effective_at <= now()
+            ORDER BY consent_key`,
+        ),
       ]);
       return {
         consents: consents.rows,
+        active_policies: policies.rows,
         privacy: {
           leaderboard_opt_in: profile.rows[0]?.leaderboard_opt_in === true,
         },
@@ -81,6 +102,7 @@ export class PrivacyConsentsService implements OnModuleDestroy {
       client = await this.pool().connect();
       await client.query('BEGIN');
       const userId = await this.requireActiveUser(client, subject);
+      await this.requireActivePolicy(client, input.consent_key, input.policy_version);
       const previous = await client.query(
         `SELECT accepted, policy_version
            FROM user_consent_events
@@ -128,7 +150,8 @@ export class PrivacyConsentsService implements OnModuleDestroy {
       return { consent: inserted.rows[0] };
     } catch (error) {
       try { await client?.query('ROLLBACK'); } catch { /* Preserve original failure. */ }
-      if (error instanceof ForbiddenException || error instanceof ServiceUnavailableException) throw error;
+      if (error instanceof ForbiddenException || error instanceof ConflictException ||
+          error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException('Could not record consent preference.');
     } finally {
       client?.release();
