@@ -17,6 +17,7 @@ type Game = {
   version_no: string;
   published_at: string | null;
 };
+type SubjectFacet = { subject: string; game_count: number };
 type CatalogResponse = {
   items: Game[];
   pagination: { page: number; page_size: number; total: number; total_pages: number };
@@ -30,7 +31,7 @@ function values(value: unknown): string[] {
 export default async function GamesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; subject?: string | string[]; page?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; subject?: string | string[]; page?: string | string[]; sort?: string | string[] }>;
 }) {
   const params = await searchParams;
   const q = typeof params.q === 'string' ? params.q.slice(0, 120) : '';
@@ -40,6 +41,7 @@ export default async function GamesPage({
   const apiBase = process.env.NEXT_PUBLIC_GAME9K_API_URL?.replace(/\/$/, '');
   let data: CatalogResponse | null = null;
   let unavailable = false;
+  let subjects: SubjectFacet[] = [];
 
   if (apiBase) {
     try {
@@ -48,9 +50,17 @@ export default async function GamesPage({
       if (subject) url.searchParams.set('subject', subject);
       url.searchParams.set('page', String(page));
       url.searchParams.set('page_size', '20');
-      const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      url.searchParams.set('sort', sort);
+      const [response, facetsResponse] = await Promise.all([
+        fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5000) }),
+        fetch(new URL(`${apiBase}/v1/catalog/games/subjects`), { cache: 'no-store', signal: AbortSignal.timeout(5000) }),
+      ]);
       if (!response.ok) throw new Error('Catalog API unavailable');
       data = await response.json() as CatalogResponse;
+      if (facetsResponse.ok) {
+        const facets = await facetsResponse.json() as { items: SubjectFacet[] };
+        subjects = facets.items;
+      }
     } catch {
       unavailable = true;
     }
@@ -94,9 +104,9 @@ export default async function GamesPage({
           </section>
           {data && data.pagination.total_pages > 1 && (
             <nav className="catalog-pagination" aria-label="Phân trang">
-              {page > 1 && <Link href={`/games?${new URLSearchParams({ ...(q ? {q} : {}), ...(subject ? {subject} : {}), page: String(page - 1) })}`}>← Trang trước</Link>}
+              {page > 1 && <Link href={`/games?${new URLSearchParams({ ...(q ? {q} : {}), ...(subject ? {subject} : {}), sort, page: String(page - 1) })}`}>← Trang trước</Link>}
               <span>Trang {data.pagination.page} / {data.pagination.total_pages}</span>
-              {page < data.pagination.total_pages && <Link href={`/games?${new URLSearchParams({ ...(q ? {q} : {}), ...(subject ? {subject} : {}), page: String(page + 1) })}`}>Trang sau →</Link>}
+              {page < data.pagination.total_pages && <Link href={`/games?${new URLSearchParams({ ...(q ? {q} : {}), ...(subject ? {subject} : {}), sort, page: String(page + 1) })}`}>Trang sau →</Link>}
             </nav>
           )}
         </>
