@@ -20,7 +20,7 @@ export class GameCatalogController {
     if (query !== undefined && (query.trim().length > 120 || query.includes('\0'))) {
       throw new BadRequestException('Search query must be 120 characters or fewer.');
     }
-    if (subject !== undefined && (!/^[\\p{L}\\p{N} _-]{1,48}$/u.test(subject.trim()))) {
+    if (subject !== undefined && (!/^[\p{L}\p{N} _-]{1,48}$/u.test(subject.trim()))) {
       throw new BadRequestException('Subject filter is invalid.');
     }
     const page = this.parsePositiveInteger(pageValue, 1, 1_000_000, 'page');
