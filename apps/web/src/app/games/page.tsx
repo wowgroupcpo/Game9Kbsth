@@ -76,9 +76,9 @@ export default async function GamesPage({
         <div className="actions"><span className="tag">KNOW · KINSHIP · CREATE</span><Link className="login-cta" href="/login">Đăng nhập</Link></div>
       </header>
       <section className="catalog-hero">
-        <p className="eyebrow">CURATED GAME DISCOVERY</p>
-        <h1>Chọn game.<br/><em>Mở tri thức.</em></h1>
-        <p className="intro">Chỉ những trò chơi đã hoàn tất quy trình thẩm định và được xuất bản mới xuất hiện tại đây.</p>
+        
+        <h1>Những trò chơi đáng để khám phá.</h1>
+        <p className="intro">Mỗi trò chơi trong danh mục đều đã qua thẩm định và được xuất bản bởi GAME9K.</p>
       </section>
       <form className="catalog-filters" action="/games">
         <label>Tìm game<input name="q" type="search" maxLength={120} placeholder="Tên game hoặc từ khóa…" defaultValue={q}/></label>
