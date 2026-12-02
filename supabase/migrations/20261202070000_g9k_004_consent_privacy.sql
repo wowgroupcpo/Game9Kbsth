@@ -1,0 +1,49 @@
+-- G9K-004: append-only consent history and explicit privacy preferences.
+-- Apply only after reconciling the repository migration files with remote history.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.user_consent_events (
+  consent_event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(user_id) ON DELETE CASCADE,
+  consent_key TEXT NOT NULL CHECK (
+    consent_key IN (
+      'terms_of_service',
+      'privacy_notice',
+      'leaderboard_participation',
+      'marketing_communications'
+    )
+  ),
+  policy_version TEXT NOT NULL CHECK (length(policy_version) BETWEEN 1 AND 64),
+  accepted BOOLEAN NOT NULL,
+  capture_source TEXT NOT NULL DEFAULT 'self_service'
+    CHECK (capture_source IN ('self_service', 'guardian_authorized', 'admin_recorded')),
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_consent_events_latest
+  ON public.user_consent_events(user_id, consent_key, captured_at DESC, consent_event_id DESC);
+
+ALTER TABLE public.user_consent_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.user_consent_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.user_consent_events TO game9k_api_runtime;
+
+CREATE POLICY game9k_runtime_user_consent_select
+  ON public.user_consent_events FOR SELECT TO game9k_api_runtime USING (true);
+CREATE POLICY game9k_runtime_user_consent_insert
+  ON public.user_consent_events FOR INSERT TO game9k_api_runtime WITH CHECK (true);
+
+-- The API is the only writer. Preserve the existing profile schema and make
+-- leaderboard participation opt-in unless a user explicitly records consent.
+ALTER TABLE public.user_profiles
+  ALTER COLUMN leaderboard_opt_in SET DEFAULT false;
+UPDATE public.user_profiles
+   SET leaderboard_opt_in = false, updated_at = now()
+ WHERE leaderboard_opt_in IS DISTINCT FROM false;
+
+GRANT SELECT, UPDATE ON public.user_profiles TO game9k_api_runtime;
+CREATE POLICY game9k_runtime_user_profiles_select
+  ON public.user_profiles FOR SELECT TO game9k_api_runtime USING (true);
+CREATE POLICY game9k_runtime_user_profiles_update
+  ON public.user_profiles FOR UPDATE TO game9k_api_runtime USING (true) WITH CHECK (true);
+
+COMMIT;
