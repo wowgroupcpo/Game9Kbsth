@@ -50,19 +50,19 @@ export default async function GameDetailPage({ params }: { params: Promise<{ gam
     <main className="shell">
       <header><Link className="brand" href="/">GAME9K</Link><Link className="login-cta" href="/games">← Danh mục game</Link></header>
       <section className="game-detail-hero">
-        <p className="eyebrow">GAME9K · CURATED GAME</p>
+        
         <p className="game-card-kicker">{game.studio_name} · Phiên bản {game.version_no}</p>
         <h1>{game.title}</h1>
         {game.summary && <p className="intro">{game.summary}</p>}
         <Link className="login-cta" href={`/games/${game.game_id}/play`}>Kiểm tra khả năng chơi ↗</Link>
       </section>
-      {game.description && <section className="game-detail-section"><h2>Giới thiệu</h2><p>{game.description}</p></section>}
+      {game.description && <section className="game-detail-section"><h2>Về trò chơi</h2><p>{game.description}</p></section>}
       <section className="game-detail-section">
-        <h2>Mục tiêu học tập</h2>
+        <h2>Bạn sẽ học được gì?</h2>
         {list(game.learning_goals).length ? <ul>{list(game.learning_goals).map((goal) => <li key={goal}>{goal}</li>)}</ul> : <p>Thông tin mục tiêu học tập sẽ được cập nhật.</p>}
       </section>
       <section className="game-detail-section">
-        <h2>Đối tượng phù hợp</h2>
+        <h2>Dành cho ai?</h2>
         <p>{typeof game.audience === 'string' ? game.audience : JSON.stringify(game.audience)}</p>
       </section>
       <div className="game-tags">{list(game.subject_tags).map((tag) => <span key={tag}>{tag}</span>)}</div>
