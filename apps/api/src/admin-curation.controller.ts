@@ -16,9 +16,9 @@ import {
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { getDatabasePool } from './database.pool.js';
-import { OidcAuthGuard, type AuthenticatedRequest } from '../security/oidc-auth.guard.js';
-import { RequireRoles } from '../security/roles.decorator.js';
-import { RolesGuard } from '../security/roles.guard.js';
+import { OidcAuthGuard, type AuthenticatedRequest } from './security/oidc-auth.guard.js';
+import { RequireRoles } from './security/roles.decorator.js';
+import { RolesGuard } from './security/roles.guard.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RUBRIC = ['learning_objective', 'content_accuracy', 'age_appropriateness', 'gameplay_feedback', 'accessibility'] as const;
