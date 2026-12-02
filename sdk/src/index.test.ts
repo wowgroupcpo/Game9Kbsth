@@ -74,6 +74,17 @@ describe("Game9KSDK bootstrap security", () => {
       .toThrow(/trustedApiOrigins/);
   });
 
+  it("rejects wildcard host and API origin allowlists", () => {
+    expect(() => new Game9KSDK({
+      trustedHostOrigins: ["https://*.game9k.test"],
+      trustedApiOrigins: ["https://api.game9k.test"],
+    })).toThrow(/exact HTTPS origins/);
+    expect(() => new Game9KSDK({
+      trustedHostOrigins: ["https://portal.game9k.test"],
+      trustedApiOrigins: ["https://*.game9k.test"],
+    })).toThrow(/exact HTTPS origins/);
+  });
+
   it("does not accept an API origin outside the allowlist", () => {
     launch(makeBootstrap({ api_base_url: "https://attacker.example/collect" }));
     expect(sdk.isReady()).toBe(false);
