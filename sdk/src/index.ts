@@ -43,7 +43,7 @@ function exactHttpsOrigins(origins: string[], optionName: string): Set<string> {
   return new Set(origins.map((origin) => {
     let parsed: URL;
     try { parsed = new URL(origin); } catch { throw new Error(`${optionName} must contain valid exact origins: ${origin}`); }
-    if (parsed.origin !== origin || parsed.username || parsed.password ||
+    if (parsed.origin !== origin || parsed.hostname.includes("*") || parsed.username || parsed.password ||
         (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && parsed.hostname === "localhost"))) {
       throw new Error(`${optionName} must contain exact HTTPS origins (localhost HTTP allowed): ${origin}`);
     }
