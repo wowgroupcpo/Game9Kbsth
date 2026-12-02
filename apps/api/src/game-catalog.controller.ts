@@ -71,7 +71,9 @@ export class GameCatalogController {
             AND EXISTS (SELECT 1 FROM public.game_versions v
                          WHERE v.game_id = g.game_id AND v.status = 'published')
             AND ($1::text IS NULL OR g.title ILIKE '%' || $1 || '%'
-                 OR COALESCE(g.summary, '') ILIKE '%' || $1 || '%')
+                 OR COALESCE(g.summary, '') ILIKE '%' || $1 || '%'
+                 OR COALESCE(g.description, '') ILIKE '%' || $1 || '%'
+                 OR g.learning_goals::text ILIKE '%' || $1 || '%')
             AND ($2::text IS NULL OR g.subject_tags @> jsonb_build_array($2::text))`,
         [search, subjectTag],
       );
