@@ -1,0 +1,25 @@
+import { BadRequestException } from '@nestjs/common';
+import { GameCatalogController } from './game-catalog.controller.js';
+
+describe('GameCatalogController', () => {
+  const controller = new GameCatalogController();
+
+  it('rejects malformed page values before accessing the database', async () => {
+    await expect(controller.list(undefined, undefined, '0', '20'))
+      .rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects page sizes above the maximum', async () => {
+    await expect(controller.list(undefined, undefined, '1', '51'))
+      .rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects unsafe subject filters', async () => {
+    await expect(controller.list(undefined, 'math% OR true', '1', '20'))
+      .rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects malformed game IDs without querying the database', async () => {
+    await expect(controller.getById('not-a-uuid')).rejects.toThrow(BadRequestException);
+  });
+});
