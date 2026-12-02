@@ -15,24 +15,26 @@ type Game = {
   published_at: string | null;
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ gameId: string }> }): Promise<Metadata> {
-  const { gameId } = await params;
-  const game = await loadGame(gameId);
-  return { title: game ? `${game.title} | GAME9K` : 'Game không tồn tại | GAME9K', description: game?.summary ?? 'Game giáo dục được GAME9K tuyển chọn.' };
-}
-
 async function loadGame(gameId: string): Promise<Game | null> {
   const apiBase = process.env.NEXT_PUBLIC_GAME9K_API_URL?.replace(/\/$/, '');
   if (!apiBase || !/^[0-9a-f-]{36}$/i.test(gameId)) return null;
-  try {
-    const response = await fetch(`${apiBase}/v1/catalog/games/${gameId}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error('Catalog API unavailable');
-    const payload = await response.json() as { game: Game };
-    return payload.game;
+  const response = await fetch(`${apiBase}/v1/catalog/games/${gameId}`, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('Catalog API unavailable');
+  const payload = await response.json() as { game: Game };
+  return payload.game;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ gameId: string }> }): Promise<Metadata> {
+  const { gameId } = await params;
+  const game = await loadGame(gameId);
+  return {
+    title: game ? `${game.title} | GAME9K` : 'Game không tồn tại | GAME9K',
+    description: game?.summary ?? 'Game giáo dục được GAME9K tuyển chọn.',
+  };
 }
 
 function list(value: unknown): string[] {
