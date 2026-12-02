@@ -25,12 +25,14 @@ export interface GameCompletedPayload { result_code: "completed" | "failed" | "a
 export interface Game9KClientOptions {
   /** Exact player-shell origins; wildcards are not accepted. */
   trustedHostOrigins: string[];
-  /** Exact API origins permitted to receive the launch-ticket Authorization header. */
+  /** Exact API origins permitted to receive launch and session-event credentials. */
   trustedApiOrigins: string[];
   onReady?: (sessionId: string) => void;
   onError?: (error: Error) => void;
 }
 export interface Game9KEventReceipt { event_id: string; accepted: boolean; status: number; }
+interface SessionEventCredential { token: string; expiresAt: number; }
+interface LaunchExchangeResponse { session_id: string; event_token: string; expires_at: string; }
 type EventPacket = { event_id: string; event_type: Game9KEventType; sequence: number; occurred_at: string; payload: object; };
 class RetryableGame9KError extends Error {
   constructor(message: string) { super(message); this.name = "RetryableGame9KError"; }
@@ -54,6 +56,7 @@ function validateScore(score: number | undefined): void {
 }
 export class Game9KSDK {
   private bootstrap?: LaunchBootstrap;
+  private eventCredential?: SessionEventCredential;
   private sequence = 0;
   private readonly options: Game9KClientOptions;
   private readonly trustedHostOrigins: Set<string>;
@@ -82,12 +85,14 @@ export class Game9KSDK {
   destroy(): void {
     window.removeEventListener("message", this.handleMessage);
     this.bootstrap = undefined;
+    this.eventCredential = undefined;
     this.pendingEvent = undefined;
     this.sequence = 0;
     this.started = false;
   }
   isReady(): boolean {
     if (!this.bootstrap) return false;
+    if (this.eventCredential) return this.eventCredential.expiresAt > Date.now();
     const expiry = Date.parse(this.bootstrap.expires_at);
     return Number.isFinite(expiry) && expiry > Date.now();
   }
@@ -114,7 +119,13 @@ export class Game9KSDK {
     const packet = this.pendingEvent;
     if (!packet) throw new Error("There is no pending GAME9K event to retry.");
     try {
-      const receipt = await this.postPacket(packet);
+      const credential = this.eventCredential;
+      if (!credential || credential.expiresAt <= Date.now()) {
+        this.pendingEvent = undefined;
+        this.rollbackSequence(packet);
+        throw new Error("GAME9K session-event credential expired; request a fresh game launch.");
+      }
+      const receipt = await this.postPacket(packet, credential.token);
       this.pendingEvent = undefined;
       return receipt;
     } catch (error) {
@@ -145,7 +156,7 @@ export class Game9KSDK {
       this.options.onError?.(new Error("GAME9K API origin is not in trustedApiOrigins or the base URL contains forbidden components."));
       return;
     }
-    this.bootstrap = data as LaunchBootstrap;
+    this.bootstrap = { ...data } as LaunchBootstrap;
     window.parent.postMessage({ type: "game9k:ready", sdk_version: GAME9K_SDK_VERSION }, event.origin);
     this.options.onReady?.(data.session_id);
   };
@@ -156,11 +167,12 @@ export class Game9KSDK {
   private async sendQueued(eventType: Game9KEventType, payloadSnapshot: object): Promise<Game9KEventReceipt> {
     if (!this.bootstrap || !this.isReady()) throw new Error("GAME9K SDK is not initialized or the launch ticket has expired.");
     if (this.pendingEvent) throw new Error("A prior GAME9K event is pending. Call retryPending() before sending another event.");
+    const eventToken = await this.exchangeLaunchTicket();
     const packet: EventPacket = {
       event_id: crypto.randomUUID(), event_type: eventType, sequence: ++this.sequence,
       occurred_at: new Date().toISOString(), payload: payloadSnapshot,
     };
-    try { return await this.postPacket(packet); }
+    try { return await this.postPacket(packet, eventToken); }
     catch (error) {
       if (this.isRetryable(error)) this.pendingEvent = packet;
       else this.rollbackSequence(packet);
@@ -169,20 +181,84 @@ export class Game9KSDK {
   }
   private isRetryable(error: unknown): boolean { return error instanceof RetryableGame9KError; }
   private rollbackSequence(packet: EventPacket): void { if (this.sequence === packet.sequence) this.sequence -= 1; }
-  private async postPacket(packet: EventPacket): Promise<Game9KEventReceipt> {
+  /**
+   * Consume the single-use launch ticket once and keep the narrowly scoped
+   * event credential in memory only. Any ambiguous exchange failure requires
+   * the player shell to create a fresh session; the ticket is never replayed.
+   */
+  private async exchangeLaunchTicket(): Promise<string> {
+    if (this.eventCredential) {
+      if (this.eventCredential.expiresAt > Date.now()) return this.eventCredential.token;
+      this.eventCredential = undefined;
+      throw new Error("GAME9K session-event credential expired; request a fresh game launch.");
+    }
+    const state = this.bootstrap;
+    if (!state || !state.launch_ticket || !this.isReady()) {
+      throw new Error("GAME9K launch ticket is unavailable or expired; request a fresh game launch.");
+    }
+
+    const launchTicket = state.launch_ticket;
+    // Clear the in-memory bootstrap ticket before the network request. It is
+    // single-use and must never be reused after an uncertain exchange result.
+    this.bootstrap = { ...state, launch_ticket: "" };
+    let response: Response;
+    try {
+      const base = state.api_base_url.replace(/\\/$/, "");
+      response = await fetch(`${base}/game-sessions/${state.session_id}/exchange`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${launchTicket}`, "Content-Type": "application/json", "X-SDK-Version": GAME9K_SDK_VERSION },
+        credentials: "omit",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+      });
+    } catch {
+      this.bootstrap = undefined;
+      this.options.onError?.(new Error("GAME9K launch exchange outcome is unknown; request a fresh game launch."));
+      throw new Error("GAME9K launch exchange failed; request a fresh game launch.");
+    }
+
+    if (!response.ok) {
+      this.bootstrap = undefined;
+      throw new Error(`GAME9K launch exchange failed (${response.status}); request a fresh game launch.`);
+    }
+
+    let data: LaunchExchangeResponse;
+    try {
+      data = await response.json() as LaunchExchangeResponse;
+    } catch {
+      this.bootstrap = undefined;
+      throw new Error("GAME9K launch exchange returned an invalid response; request a fresh game launch.");
+    }
+    const expiry = typeof data?.expires_at === "string" ? Date.parse(data.expires_at) : Number.NaN;
+    if (data?.session_id !== state.session_id ||
+        typeof data.event_token !== "string" ||
+        data.event_token.length < 32 || data.event_token.length > 8192 ||
+        /\\s/.test(data.event_token) ||
+        !Number.isFinite(expiry) || expiry <= Date.now()) {
+      this.bootstrap = undefined;
+      throw new Error("GAME9K launch exchange returned invalid session credentials; request a fresh game launch.");
+    }
+    this.eventCredential = { token: data.event_token, expiresAt: expiry };
+    return data.event_token;
+  }
+
+  private async postPacket(packet: EventPacket, eventToken: string): Promise<Game9KEventReceipt> {
     if (!isEventPacketWithinSizeLimit(packet)) {
       throw new Error(`GAME9K event packet exceeds ${MAX_EVENT_PACKET_BYTES} bytes.`);
     }
     const state = this.bootstrap;
-    if (!state || !this.isReady()) throw new Error("GAME9K launch ticket has expired; event was not sent.");
+    if (!state || !this.eventCredential || this.eventCredential.expiresAt <= Date.now()) {
+      throw new Error("GAME9K session-event credential is unavailable or expired; event was not sent.");
+    }
     let response: Response;
     try {
       const base = state.api_base_url.replace(/\/$/, "");
       response = await fetch(`${base}/game-sessions/${state.session_id}/events`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${state.launch_ticket}`, "Content-Type": "application/json", "X-SDK-Version": GAME9K_SDK_VERSION },
+        headers: { Authorization: `Bearer ${eventToken}`, "Content-Type": "application/json", "X-SDK-Version": GAME9K_SDK_VERSION },
         body: JSON.stringify(packet), credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
-        // A redirect must not change the destination of a request carrying a launch credential.
+        // A redirect must not change the destination of a request carrying a session credential.
         redirect: "error",
       });
     } catch {
