@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { adminApi } from '../../lib/admin-api.js';
+import { adminApi } from '../../lib/admin-api';
 
 type View = 'overview' | 'reviews' | 'publishing' | 'safety' | 'projects' | 'audit' | 'settings';
 type Status = 'In Review' | 'Changes Requested' | 'Approved' | 'Rejected' | 'Published';
