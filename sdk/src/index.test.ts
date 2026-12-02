@@ -236,10 +236,10 @@ describe("Game9KSDK event delivery", () => {
 
   it("retries an immutable snapshot if the caller mutates its payload after a network failure", async () => {
     vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
       .mockRejectedValueOnce(new TypeError("offline"))
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
     const payload = { objective_key: "objective.original", score: 0.75 };
-    vi.mocked(fetch).mockResolvedValueOnce(exchangeResponse());
     await expect(sdk.learningObjectiveCompleted(payload)).rejects.toThrow(/Network failure/);
     const first = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
     payload.objective_key = "objective.mutated";
