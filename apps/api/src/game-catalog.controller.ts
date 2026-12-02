@@ -86,6 +86,27 @@ export class GameCatalogController {
     }
   }
 
+  @Get('subjects')
+  async listSubjects() {
+    try {
+      const result = await this.pool().query(
+        `SELECT tag AS subject, count(DISTINCT g.game_id)::int AS game_count
+           FROM public.games g
+           JOIN public.game_versions v ON v.game_id = g.game_id AND v.status = 'published'
+           CROSS JOIN LATERAL jsonb_array_elements_text(
+             CASE WHEN jsonb_typeof(g.subject_tags) = 'array' THEN g.subject_tags ELSE '[]'::jsonb END
+           ) AS tags(tag)
+          WHERE g.status = 'published' AND length(trim(tag)) BETWEEN 1 AND 48
+          GROUP BY tag
+          ORDER BY count(DISTINCT g.game_id) DESC, tag ASC
+          LIMIT 100`,
+      );
+      return { items: result.rows };
+    } catch {
+      throw new ServiceUnavailableException('Could not load published game subjects.');
+    }
+  }
+
   @Get(':gameId')
   async getById(@Param('gameId') gameId: string) {
     if (!UUID.test(gameId)) throw new BadRequestException('Game ID must be a UUID.');
