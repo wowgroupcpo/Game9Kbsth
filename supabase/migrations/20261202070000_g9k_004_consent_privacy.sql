@@ -34,6 +34,8 @@ CREATE POLICY game9k_runtime_user_consent_insert
 
 -- The API is the only writer. Preserve the existing profile schema and make
 -- leaderboard participation opt-in unless a user explicitly records consent.
+ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.user_profiles FROM PUBLIC, anon, authenticated;
 ALTER TABLE public.user_profiles
   ALTER COLUMN leaderboard_opt_in SET DEFAULT false;
 UPDATE public.user_profiles
