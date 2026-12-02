@@ -19,6 +19,11 @@ describe('GameCatalogController', () => {
       .rejects.toThrow(BadRequestException);
   });
 
+  it('rejects repeated query parameters before database access', async () => {
+    await expect(controller.list(['math', 'science'])).rejects.toThrow(BadRequestException);
+    await expect(controller.list(undefined, undefined, ['1', '2'] as unknown as string)).rejects.toThrow(BadRequestException);
+  });
+
   it('rejects malformed game IDs without querying the database', async () => {
     await expect(controller.getById('not-a-uuid')).rejects.toThrow(BadRequestException);
   });
