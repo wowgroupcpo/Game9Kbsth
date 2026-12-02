@@ -93,7 +93,7 @@ Terminal states (`completed`, `abandoned`, `invalidated`) cannot return to `laun
 
 ## 7. Decisions required before implementation
 
-1. Approved production game origins and ownership/verification process.
+1. **Production game origin supplied by product owner:** `https://games.game9k.com`. This is an exact origin, not a wildcard; additional origins require separate explicit approval and ownership verification.
 2. Launch-ticket and session-event credential TTLs, token format, key management, rotation, and revocation.
 3. Whether a game may have more than one concurrent session per player and version.
 4. Exact completion/abandonment semantics and timeout policy.
@@ -101,4 +101,4 @@ Terminal states (`completed`, `abandoned`, `invalidated`) cannot return to `laun
 6. Whether the player shell authenticates with OIDC directly or through a server-side session/BFF.
 7. Retention, privacy, and operational access policy for gameplay events and security logs.
 
-Until these decisions are approved, implement only isolated validation/test scaffolding; do not ship ticket issuance, event ingestion, or reward-granting behavior as production functionality.
+Until the remaining decisions are approved, implement only isolated validation/test scaffolding; do not ship ticket issuance, event ingestion, or reward-granting behavior as production functionality. The API now contains an isolated exact-origin parser (`GAME9K_ALLOWED_GAME_ORIGINS`) that fails closed when unset and rejects wildcard, non-HTTPS, path-bearing, credential-bearing, query-bearing, or fragment-bearing entries. This helper is not wired to runtime endpoints and does not make game launch available.
