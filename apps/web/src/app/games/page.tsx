@@ -38,6 +38,7 @@ export default async function GamesPage({
   const subject = typeof params.subject === 'string' ? params.subject.slice(0, 48) : '';
   const pageParam = typeof params.page === 'string' ? params.page : '';
   const page = /^\d+$/.test(pageParam) ? Math.max(1, Number(pageParam)) : 1;
+  const sort = params.sort === 'title_asc' ? 'title_asc' : 'newest';
   const apiBase = process.env.NEXT_PUBLIC_GAME9K_API_URL?.replace(/\/$/, '');
   let data: CatalogResponse | null = null;
   let unavailable = false;
@@ -81,7 +82,8 @@ export default async function GamesPage({
       </section>
       <form className="catalog-filters" action="/games">
         <label>Tìm game<input name="q" type="search" maxLength={120} placeholder="Tên game hoặc từ khóa…" defaultValue={q}/></label>
-        <label>Môn học / chủ đề<input name="subject" maxLength={48} placeholder="Ví dụ: Toán học" defaultValue={subject}/></label>
+        <label>Môn học / chủ đề<select name="subject" defaultValue={subject}><option value="">Tất cả chủ đề</option>{subjects.map((facet) => <option key={facet.subject} value={facet.subject}>{facet.subject} ({facet.game_count})</option>)}</select></label>
+        <label>Sắp xếp<select name="sort" defaultValue={sort}><option value="newest">Mới xuất bản</option><option value="title_asc">Tên game A–Z</option></select></label>
         <button className="primary" type="submit">Tìm kiếm</button>
       </form>
       {unavailable ? (
