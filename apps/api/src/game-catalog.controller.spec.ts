@@ -24,6 +24,11 @@ describe('GameCatalogController', () => {
     await expect(controller.list(undefined, undefined, ['1', '2'] as unknown as string)).rejects.toThrow(BadRequestException);
   });
 
+  it('rejects unsupported sort values', async () => {
+    await expect(controller.list(undefined, undefined, undefined, undefined, 'random')).rejects.toThrow(BadRequestException);
+    await expect(controller.list(undefined, undefined, undefined, undefined, ['newest', 'title_asc'] as unknown as string)).rejects.toThrow(BadRequestException);
+  });
+
   it('rejects malformed game IDs without querying the database', async () => {
     await expect(controller.getById('not-a-uuid')).rejects.toThrow(BadRequestException);
   });
