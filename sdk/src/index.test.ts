@@ -3,6 +3,7 @@ import { Game9KSDK, isEventPacketWithinSizeLimit, MAX_EVENT_PACKET_BYTES, type L
 
 const sessionId = "00000000-0000-4000-8000-000000000001";
 const ticket = "opaque-launch-ticket-value";
+const eventToken = "session-event-credential-value-0123456789";
 const parent = { postMessage: vi.fn() };
 let messageHandler: ((event: MessageEvent) => void) | undefined;
 let sdk: Game9KSDK;
@@ -18,6 +19,15 @@ function makeBootstrap(overrides: Partial<LaunchBootstrap> = {}): LaunchBootstra
     expires_at: new Date(Date.now() + 60_000).toISOString(),
     ...overrides,
   };
+}
+
+function exchangeResponse(overrides: Record<string, unknown> = {}): Response {
+  return new Response(JSON.stringify({
+    session_id: sessionId,
+    event_token: eventToken,
+    expires_at: new Date(Date.now() + 120_000).toISOString(),
+    ...overrides,
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
 function launch(data: unknown = makeBootstrap()): void {
@@ -159,15 +169,25 @@ describe("Game9KSDK event delivery", () => {
   beforeEach(() => launch());
 
   it("sends the launch ticket only to the configured API and accepts 2xx", async () => {
-    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 200 }));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
     const receipt = await sdk.gameStarted();
     expect(receipt.accepted).toBe(true);
     expect(receipt.status).toBe(200);
-    expect(fetch).toHaveBeenCalledWith(
-      "https://api.game9k.test/v1/game-sessions/" + sessionId + "/events",
+    expect(fetch).toHaveBeenNthCalledWith(1,
+      "https://api.game9k.test/v1/game-sessions/" + sessionId + "/exchange",
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({ Authorization: `Bearer ${ticket}` }),
+        credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error",
+      }),
+    );
+    expect(fetch).toHaveBeenNthCalledWith(2,
+      "https://api.game9k.test/v1/game-sessions/" + sessionId + "/events",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Authorization: `Bearer ${eventToken}` }),
         credentials: "omit",
         cache: "no-store",
         referrerPolicy: "no-referrer",
@@ -190,12 +210,13 @@ describe("Game9KSDK event delivery", () => {
 
   it("keeps the same event ID and sequence when retrying a network failure", async () => {
     vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
       .mockRejectedValueOnce(new TypeError("offline"))
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
     await expect(sdk.gameStarted()).rejects.toThrow(/Network failure/);
-    const first = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    const first = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
     const receipt = await sdk.retryPending();
-    const second = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
+    const second = JSON.parse(String(vi.mocked(fetch).mock.calls[2][1]?.body));
     expect(receipt.event_id).toBe(first.event_id);
     expect(second.event_id).toBe(first.event_id);
     expect(second.sequence).toBe(first.sequence);
@@ -203,12 +224,13 @@ describe("Game9KSDK event delivery", () => {
 
   it("does not queue a deterministic 4xx and rolls sequence back", async () => {
     vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
       .mockResolvedValueOnce(new Response(null, { status: 400 }))
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
     await expect(sdk.gameStarted()).rejects.toThrow(/400/);
     await expect(sdk.retryPending()).rejects.toThrow(/no pending/i);
     await sdk.gameStarted();
-    const packet = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
+    const packet = JSON.parse(String(vi.mocked(fetch).mock.calls[2][1]?.body));
     expect(packet.sequence).toBe(1);
   });
 
@@ -217,12 +239,13 @@ describe("Game9KSDK event delivery", () => {
       .mockRejectedValueOnce(new TypeError("offline"))
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
     const payload = { objective_key: "objective.original", score: 0.75 };
+    vi.mocked(fetch).mockResolvedValueOnce(exchangeResponse());
     await expect(sdk.learningObjectiveCompleted(payload)).rejects.toThrow(/Network failure/);
-    const first = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    const first = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
     payload.objective_key = "objective.mutated";
     payload.score = 0.1;
     await sdk.retryPending();
-    const second = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
+    const second = JSON.parse(String(vi.mocked(fetch).mock.calls[2][1]?.body));
     expect(second.event_id).toBe(first.event_id);
     expect(second.sequence).toBe(first.sequence);
     expect(second.payload).toEqual({ objective_key: "objective.original", score: 0.75 });
@@ -230,6 +253,7 @@ describe("Game9KSDK event delivery", () => {
 
   it("keeps a 5xx event pending for retry", async () => {
     vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
     await expect(sdk.gameStarted()).rejects.toThrow(/Temporary/);
