@@ -32,7 +32,7 @@ export class GameCatalogController {
     try {
       const result = await this.pool().query(
         `SELECT g.game_id, g.title, g.summary, g.description, g.audience,
-                g.learning_goals, g.subject_tags, g.safety_metadata,
+                g.learning_goals, g.subject_tags,
                 st.display_name AS studio_name,
                 published_version.version_no,
                 published_version.published_at
