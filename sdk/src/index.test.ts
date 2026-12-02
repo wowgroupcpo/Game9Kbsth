@@ -196,6 +196,29 @@ describe("Game9KSDK event delivery", () => {
     );
   });
 
+  it("exchanges the launch ticket once and reuses only the event credential", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(exchangeResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 202 }))
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+    await sdk.gameStarted();
+    await sdk.gameCompleted({ result_code: "completed", score: 1 });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain("/exchange");
+    expect(vi.mocked(fetch).mock.calls[1][0]).toContain("/events");
+    expect(vi.mocked(fetch).mock.calls[2][0]).toContain("/events");
+    expect(vi.mocked(fetch).mock.calls[1][1]?.headers).toMatchObject({ Authorization: `Bearer ${eventToken}` });
+    expect(vi.mocked(fetch).mock.calls[2][1]?.headers).toMatchObject({ Authorization: `Bearer ${eventToken}` });
+  });
+
+  it("never replays a launch ticket after an ambiguous exchange network failure", async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    await expect(sdk.gameStarted()).rejects.toThrow(/request a fresh game launch/i);
+    await expect(sdk.gameStarted()).rejects.toThrow(/not initialized/i);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain("/exchange");
+  });
+
   it("checks the serialized UTF-8 packet size at the 16 KiB boundary", () => {
     const atLimit = { data: "x".repeat(MAX_EVENT_PACKET_BYTES - 11) };
     const overLimit = { data: "x".repeat(MAX_EVENT_PACKET_BYTES - 10) };
